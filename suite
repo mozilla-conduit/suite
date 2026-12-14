@@ -11,7 +11,7 @@ while :; do
 		lando)
 			shift
 			case $1 in
-				bash)
+				shell|bash)
 					if docker compose ps -q lando >/dev/null 2>&1; then
 						set - exec -it lando bash
 					else
@@ -39,9 +39,13 @@ while :; do
 
 		*)
 			case $2 in
-        bash|sh)
+        shell|bash|sh)
           CONTAINER=${1}
-          SHELL=${2}
+          # Default to the always-available `sh`, unless bash is explicitly requested
+          SHELL="sh"
+          if [ "${2}" = bash ]; then
+            SHELL=${2}
+          fi
           shift
           shift
 					if docker compose ps -q $1 >/dev/null 2>&1; then
