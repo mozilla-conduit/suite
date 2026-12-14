@@ -9,6 +9,23 @@ while :; do
 			exit 0
 			;;
 
+		phabricator)
+			shift
+			case $1 in
+				shell|bash)
+					if docker compose ps -q phabricator >/dev/null 2>&1; then
+						set - exec -it phabricator sh
+					else
+						set - run --rm -it phabricator sh
+					fi
+					;;
+				dbshell)
+					shift
+					# Fake the DB shell command by running in the correct container
+					set - exec -it phab.db mysql -ppassword "${@}"
+					;;
+			esac
+			;;
 		lando)
 			shift
 			case $1 in
