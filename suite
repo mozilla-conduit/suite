@@ -3,15 +3,33 @@
 
 while :; do
 	case $1 in
-    firefox*)
-      shift
-      exec nohup ./firefox-proxy "${@}" &
-      exit 0
-      ;;
+		firefox*)
+			shift
+			exec nohup ./firefox-proxy "${@}" &
+			exit 0
+			;;
+
+		phabricator)
+			shift
+			case $1 in
+				shell|bash)
+					if docker compose ps -q phabricator >/dev/null 2>&1; then
+						set - exec -it phabricator sh
+					else
+						set - run --rm -it phabricator sh
+					fi
+					;;
+				dbshell)
+					shift
+					# Fake the DB shell command by running in the correct container
+					set - exec -it phab.db mysql -ppassword "${@}"
+					;;
+			esac
+			;;
 		lando)
 			shift
 			case $1 in
-				bash)
+				shell|bash)
 					if docker compose ps -q lando >/dev/null 2>&1; then
 						set - exec -it lando bash
 					else
@@ -20,7 +38,11 @@ while :; do
 					;;
 				dbshell)
 					shift
-					# Fake the DB shell command by running in the correct container
+					# Phabricator has
+					#     /app/phabricator/bin/storage shell
+					# but this doesn't work in suite due to certificat mismatches.
+					#
+					# Fake the DB shell command by running in the correct container.
 					set - exec -it lando.db psql -U postgres "${@}"
 					;;
 				*)
@@ -39,27 +61,33 @@ while :; do
 
 		*)
 			case $2 in
-        bash|sh)
-          CONTAINER=${1}
-          SHELL=${2}
-          shift
-          shift
-					if docker compose ps -q $1 >/dev/null 2>&1; then
+				shell|bash|sh)
+					CONTAINER=${1}
+					# Default to the always-available `sh`, unless bash is explicitly requested
+					SHELL="sh"
+					if [ "${2}" = bash ]; then
+						SHELL=${2}
+					fi
+					shift
+					shift
+					if docker compose ps -q "${1}" >/dev/null 2>&1; then
 						set - exec -it "${CONTAINER}" "${SHELL}" "${@}"
 					else
 						set - run --rm -it "${CONTAINER}" "${SHELL}" "${@}"
 					fi
-        ;;
-      esac
+				;;
+			esac
 			break
 			;;
 	esac
 done
 
 if [ -e docker-compose.override.yml ]; then
-  set - -f docker-compose.override.yml "${@}"
+	set - -f docker-compose.override.yml "${@}"
 fi
 set - compose -f docker-compose.yml "${@}"
 
-echo "docker ${@}" >&2
+echo "docker ${*}" >&2
 docker "${@}"
+
+# vim: ts=8
